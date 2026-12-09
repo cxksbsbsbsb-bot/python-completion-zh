@@ -1,5 +1,7 @@
 "use strict";
 
+const { hasBuiltinSymbol, translateSymbol } = require("./builtin-symbols");
+
 // 同名的自定义方法可以有不同的行为. 用原文识别对应的内置方法.
 const builtinDocs = new Map([
     ["startswith", [/starts with (?:the specified )?(?:prefix|specified prefix)/i,
@@ -56,7 +58,12 @@ const builtinDocs = new Map([
 
 function translateBuiltin(name, text) {
     const entry = builtinDocs.get(name);
-    return entry?.[0].test(text.replace(/\s+/g, " ")) ? entry[1] : undefined;
+    const prose = text.replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
+    return entry?.[0].test(prose) ? entry[1] : translateSymbol(name, prose);
 }
 
-module.exports = { translateBuiltin };
+function hasBuiltinDocumentation(name) {
+    return builtinDocs.has(name) || hasBuiltinSymbol(name);
+}
+
+module.exports = { hasBuiltinDocumentation, translateBuiltin };

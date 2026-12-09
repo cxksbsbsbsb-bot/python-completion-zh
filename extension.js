@@ -1,15 +1,38 @@
 "use strict";
 
 const vscode = require("vscode");
-const { translateBuiltin } = require("./builtin-docs");
+const { hasBuiltinDocumentation, translateBuiltin } = require("./builtin-docs");
 
-const MAX_RESOLVED_ITEMS = 32;
-const MAX_DOC_LENGTH = 2400;
+const INITIAL_RESOLVE_COUNT = 32;
 const MAX_CACHED_TRANSLATIONS = 120;
-const TRANSLATION_TIMEOUT_MS = 8000;
+const TRANSLATION_TIMEOUT_MS = 15000;
+// The editor filters the visible list by kind. The public completion command can
+// still retrieve the underlying items without those editor display filters.
+const ORIGINAL_SUGGEST_KINDS = [
+    "Methods", "Functions", "Constructors", "Fields", "Variables", "Classes", "Structs",
+    "Interfaces", "Modules", "Properties", "Events", "Operators", "Units", "Values",
+    "Constants", "Enums", "EnumMembers", "Keywords", "Words", "Colors", "Files",
+    "References", "Folders", "TypeParameters", "Snippets", "Issues",
+];
+const POSSIBLE_DOCUMENTATION_KINDS = new Set([
+    vscode.CompletionItemKind.Method,
+    vscode.CompletionItemKind.Function,
+    vscode.CompletionItemKind.Constructor,
+    vscode.CompletionItemKind.Field,
+    vscode.CompletionItemKind.Variable,
+    vscode.CompletionItemKind.Class,
+    vscode.CompletionItemKind.Interface,
+    vscode.CompletionItemKind.Module,
+    vscode.CompletionItemKind.Property,
+    vscode.CompletionItemKind.Enum,
+    vscode.CompletionItemKind.EnumMember,
+    vscode.CompletionItemKind.Constant,
+    vscode.CompletionItemKind.Struct,
+    vscode.CompletionItemKind.TypeParameter,
+]);
 
 function activate(context) {
-    const lookups = new Set();
+    const lookups = new Map();
     const completionsToTranslate = new WeakMap();
     const cachedTranslations = new Map();
     const access = context.languageModelAccessInformation;
@@ -18,6 +41,31 @@ function activate(context) {
     async function refreshModel() {
         const models = await vscode.lm.selectChatModels({ vendor: "copilot" }).catch(() => []);
         copilotModel = models.find(model => access.canSendRequest(model) === true);
+    }
+
+    function loadCompletions(document, position, triggerCharacter, resolveCount) {
+        const key = completionPosition(document, position);
+        const existing = lookups.get(key);
+        if (existing) {
+            if (!existing.started) {
+                existing.count = Math.max(existing.count, resolveCount);
+                return existing.result;
+            }
+            if (existing.count >= resolveCount) {
+                return existing.result;
+            }
+            return existing.result.then(() => loadCompletions(document, position, triggerCharacter, resolveCount));
+        }
+
+        const request = { count: resolveCount, started: false };
+        request.result = new Promise(resolve => setImmediate(resolve)).then(() => {
+            request.started = true;
+            return vscode.commands.executeCommand(
+                "vscode.executeCompletionItemProvider", document.uri, position, triggerCharacter, request.count,
+            );
+        }).catch(() => undefined).finally(() => lookups.delete(key));
+        lookups.set(key, request);
+        return request.result;
     }
 
     context.subscriptions.push(
@@ -53,56 +101,54 @@ function activate(context) {
             [{ language: "python", scheme: "file" }, { language: "python", scheme: "untitled" }],
             {
                 async provideCompletionItems(document, position, token, trigger) {
+                    if (lookups.has(completionPosition(document, position))) {
+                        return undefined;
+                    }
                     const prefix = /[\p{L}\p{N}_]*$/u.exec(document.lineAt(position).text.slice(0, position.character))[0];
-                    const key = `${document.uri.toString()}#${position.line}:${position.character}`;
-                    if (lookups.has(key)) {
-                        return undefined;
-                    }
-
-                    lookups.add(key);
-                    let result;
-                    try {
-                        result = await vscode.commands.executeCommand(
-                            "vscode.executeCompletionItemProvider",
-                            document.uri,
-                            position,
-                            trigger.triggerCharacter,
-                            prefix ? MAX_RESOLVED_ITEMS : MAX_RESOLVED_ITEMS / 2,
-                        );
-                    } catch {
-                        return undefined;
-                    } finally {
-                        lookups.delete(key);
-                    }
+                    const resolveCount = prefix ? INITIAL_RESOLVE_COUNT : INITIAL_RESOLVE_COUNT / 2;
+                    const version = document.version;
+                    const chineseOnly = useChineseOnlyList(document);
+                    const result = await loadCompletions(document, position, trigger.triggerCharacter, resolveCount);
                     if (token.isCancellationRequested || !result) {
                         return undefined;
                     }
 
                     const translatedItems = [];
-                    for (const item of result.items) {
-                        const label = typeof item.label === "string" ? { label: item.label } : item.label;
-                        const raw = typeof item.documentation === "string" ? item.documentation : item.documentation?.value;
-                        if (!raw || label.description === "中文说明") {
+                    for (const [index, item] of result.items.entries()) {
+                        const label = completionLabel(item);
+                        if (label.description === "中文说明") {
                             continue;
                         }
 
-                        const signature = raw.match(/^\s*```(?:python|py)[ \t]*\r?\n([\s\S]*?)\r?\n```/i);
-                        const prose = (signature ? raw.slice(signature[0].length) : raw).replace(/^\s*---\s*/, "").trim();
-                        const local = translateBuiltin(label.label, prose);
-                        const cloud = !local && copilotModel && prose.length <= MAX_DOC_LENGTH && /[a-z]{3}/i.test(prose) && !/\p{Script=Han}/u.test(prose);
-                        if (!local && !cloud) {
+                        const docs = splitDocumentation(item);
+                        const local = translateBuiltin(label.label, docs.prose);
+                        const cloud = !local && copilotModel && hasEnglishProse(docs.prose);
+                        // VS Code initially resolves the first part of the list. For the rest, request
+                        // the selected item's documentation only once it is highlighted.
+                        const deferred = index >= resolveCount && !docs.prose
+                            && (chineseOnly || hasBuiltinDocumentation(label.label) || (copilotModel && POSSIBLE_DOCUMENTATION_KINDS.has(item.kind)));
+                        if (!chineseOnly && !local && !cloud && !deferred) {
                             continue;
                         }
 
                         const translated = new vscode.CompletionItem(label.label, item.kind);
                         Object.assign(translated, item, {
-                            label: { ...label, description: "中文说明" },
-                            sortText: `!${item.sortText ?? label.label}`,
+                            label: chineseOnly ? { label: label.label, description: "中文说明" } : { ...label, description: "中文说明" },
+                            sortText: chineseOnly ? item.sortText : `!${item.sortText ?? label.label}`,
                         });
-                        if (local) {
-                            translated.documentation = chineseDocumentation(signature?.[1], local, true);
-                        } else {
-                            completionsToTranslate.set(translated, { signature: signature?.[1], prose });
+                        if (chineseOnly) {
+                            translated.kind = vscode.CompletionItemKind.User;
+                            translated.detail = undefined;
+                            translated.documentation = chineseOnlyDocumentation(docs, local, deferred, cloud);
+                        }
+                        if (local && !chineseOnly) {
+                            translated.documentation = chineseDocumentation(docs.signature, local, true);
+                        } else if (deferred) {
+                            completionsToTranslate.set(translated, {
+                                document, position, version, triggerCharacter: trigger.triggerCharacter, index, item, chineseOnly,
+                            });
+                        } else if (cloud) {
+                            completionsToTranslate.set(translated, { ...docs, chineseOnly });
                         }
                         translatedItems.push(translated);
                     }
@@ -111,8 +157,44 @@ function activate(context) {
                 },
 
                 async resolveCompletionItem(item, token) {
-                    const original = completionsToTranslate.get(item);
-                    if (!original || !copilotModel || access.canSendRequest(copilotModel) !== true || token.isCancellationRequested) {
+                    let original = completionsToTranslate.get(item);
+                    if (!original || token.isCancellationRequested) {
+                        return item;
+                    }
+                    const chineseOnly = original.chineseOnly;
+                    if (original.document) {
+                        const { document, position, version, triggerCharacter, index, item: undecorated } = original;
+                        if (document.isClosed || document.version !== version) {
+                            return item;
+                        }
+                        const resolved = await loadCompletions(document, position, triggerCharacter, index + 1);
+                        const candidate = resolved?.items.find(available => sameCompletion(available, undecorated));
+                        if (!candidate || token.isCancellationRequested || document.version !== version) {
+                            if (chineseOnly) {
+                                item.documentation = chineseDocumentation(undefined, "暂时无法读取这项说明.", false);
+                            }
+                            return item;
+                        }
+                        if (!chineseOnly) {
+                            item.documentation = candidate.documentation;
+                            item.detail = candidate.detail;
+                        }
+                        item.additionalTextEdits = candidate.additionalTextEdits;
+                        item.command = candidate.command;
+                        original = splitDocumentation(candidate);
+                        const local = translateBuiltin(completionLabel(item).label, original.prose);
+                        if (chineseOnly) {
+                            item.documentation = chineseOnlyDocumentation(original, local, false, copilotModel && hasEnglishProse(original.prose));
+                        }
+                        if (local) {
+                            item.documentation = chineseDocumentation(original.signature, local, true);
+                            return item;
+                        }
+                    }
+                    if (!copilotModel || access.canSendRequest(copilotModel) !== true || !hasEnglishProse(original.prose)) {
+                        if (chineseOnly) {
+                            item.documentation = chineseOnlyDocumentation(original, undefined, false, false);
+                        }
                         return item;
                     }
                     let translation = cachedTranslations.get(original.prose);
@@ -127,15 +209,67 @@ function activate(context) {
                     }
                     if (translation && !token.isCancellationRequested) {
                         item.documentation = chineseDocumentation(original.signature, translation, false);
+                    } else if (chineseOnly && !token.isCancellationRequested) {
+                        item.documentation = chineseDocumentation(original.signature, "暂时无法取得中文译文.", false);
                     }
                     return item;
                 },
             },
             ".",
+            "[",
+            "'",
+            '"',
         ),
     );
 
     void refreshModel();
+}
+
+function useChineseOnlyList(document) {
+    const settings = vscode.workspace.getConfiguration("editor.suggest", document);
+    return settings.get("showUsers") === true
+        && ORIGINAL_SUGGEST_KINDS.every(kind => settings.get(`show${kind}`) === false);
+}
+
+function chineseOnlyDocumentation(docs, local, deferred, translating) {
+    if (local) {
+        return chineseDocumentation(docs.signature, local, true);
+    }
+    if (deferred) {
+        return chineseDocumentation(docs.signature, "正在读取说明...", false);
+    }
+    if (/\p{Script=Han}/u.test(docs.prose) && !hasEnglishProse(docs.prose)) {
+        return chineseDocumentation(docs.signature, docs.prose, true);
+    }
+    const message = translating ? "正在翻译说明..." : docs.prose ? "暂无中文译文. 可以在命令面板启用 Copilot 翻译." : "这项补全没有提供说明.";
+    return chineseDocumentation(docs.signature, message, false);
+}
+
+function completionPosition(document, position) {
+    return `${document.uri.toString()}#${position.line}:${position.character}`;
+}
+
+function completionLabel(item) {
+    return typeof item.label === "string" ? { label: item.label } : item.label;
+}
+
+function sameCompletion(left, right) {
+    const a = completionLabel(left);
+    const b = completionLabel(right);
+    return a.label === b.label && a.detail === b.detail && a.description === b.description
+        && left.kind === right.kind && left.sortText === right.sortText;
+}
+
+function splitDocumentation(item) {
+    const raw = (typeof item.documentation === "string" ? item.documentation : item.documentation?.value) ?? "";
+    const signature = raw.match(/^\s*```(?:python|py)[ \t]*\r?\n([\s\S]*?)\r?\n```/i);
+    const prose = (signature ? raw.slice(signature[0].length) : raw).replace(/^\s*---\s*/, "").trim();
+    return { signature: signature?.[1], prose };
+}
+
+function hasEnglishProse(prose) {
+    const text = prose.replace(/```[\s\S]*?```|`[^`]*`|<[^>]+>|&[a-z]+;/gi, " ").trim();
+    return /[a-z]{2,}\s+[a-z]{2,}|^[a-z]{3,}[.!?]?$/i.test(text);
 }
 
 function chineseDocumentation(signature, body, allowMarkdown) {

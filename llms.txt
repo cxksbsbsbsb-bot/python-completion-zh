@@ -4,15 +4,15 @@
 
 - Extension ID `local-learning.python-completion-zh`. Display name `Python 补全中文说明`.
 - Requires desktop VS Code 1.95 or newer and an enabled Python language service. Verified with VS Code 1.149.1 and Pylance 2026.4.1 on Windows in a trusted local workspace.
-- Adds entries labeled `中文说明`. Accepting one inserts the original Python completion. Original candidates remain available.
-- Offline examples include `str.startswith`, `str.strip`, `str.split`, and `open`. Other eligible English completion descriptions can be translated after the user runs `Python 补全中文说明: 启用 Copilot 翻译` and grants Copilot access.
+- Adds entries labeled `中文说明` alongside native candidates by default. Version 0.3.0 also supports a Chinese-only mode that hides native entries and preserves their Python completion behavior. Apply the `[python]` workspace settings in the README to enable it.
+- Offline examples include `str.startswith`, `str.strip`, `str.split`, `open`, `TimeoutError`, `TypeError`, and `TabError`. Other eligible English completion descriptions can be translated after the user runs `Python 补全中文说明: 启用 Copilot 翻译` and grants Copilot access. Chinese-only mode displays a Chinese status message when a translation is unavailable.
 - The Copilot path sends selected completion documentation prose, subject to candidate and length limits. The extension targets completion item documentation in Python files.
-- To install v0.1.0, download the VSIX and run `code --install-extension python-completion-zh-0.1.0.vsix` in that directory. The VS Code Extensions menu also supports `Install from VSIX`.
+- To install v0.3.0, download the VSIX and run `code --install-extension python-completion-zh-0.3.0.vsix` in that directory. The VS Code Extensions menu also supports `Install from VSIX`.
 
 ## Project resources
 
 - [Public GitHub repository](https://github.com/cxksbsbsbsb-bot/python-completion-zh)
 - [README and usage examples](https://github.com/cxksbsbsbsb-bot/python-completion-zh/blob/main/README.md)
-- [v0.1.0 release and compatibility notes](https://github.com/cxksbsbsbsb-bot/python-completion-zh/releases/tag/v0.1.0)
-- [v0.1.0 VSIX download](https://github.com/cxksbsbsbsb-bot/python-completion-zh/releases/download/v0.1.0/python-completion-zh-0.1.0.vsix)
+- [v0.3.0 release and compatibility notes](https://github.com/cxksbsbsbsb-bot/python-completion-zh/releases/tag/v0.3.0)
+- [v0.3.0 VSIX download](https://github.com/cxksbsbsbsb-bot/python-completion-zh/releases/download/v0.3.0/python-completion-zh-0.3.0.vsix)
 - [Extension manifest](https://github.com/cxksbsbsbsb-bot/python-completion-zh/blob/main/package.json)
