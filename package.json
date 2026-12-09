@@ -1,0 +1,27 @@
+{
+    "name": "python-completion-zh",
+    "displayName": "Python 补全中文说明",
+    "description": "在 VS Code 的 Python 补全列表中显示简体中文说明.",
+    "version": "0.1.0",
+    "publisher": "local-learning",
+    "license": "UNLICENSED",
+    "engines": {
+        "vscode": "^1.95.0"
+    },
+    "categories": ["Programming Languages"],
+    "main": "./extension.js",
+    "files": ["extension.js", "builtin-docs.js", "README.md"],
+    "activationEvents": ["onLanguage:python"],
+    "capabilities": {
+        "untrustedWorkspaces": { "supported": false },
+        "virtualWorkspaces": false
+    },
+    "contributes": {
+        "commands": [
+            {
+                "command": "pythonCompletionZh.enableCopilot",
+                "title": "Python 补全中文说明: 启用 Copilot 翻译"
+            }
+        ]
+    }
+}
