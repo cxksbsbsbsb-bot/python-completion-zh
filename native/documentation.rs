@@ -1,5 +1,7 @@
 mod cloud;
 mod editor;
+mod import_command;
+mod imported_library;
 mod library;
 mod python_source;
 

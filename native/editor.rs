@@ -1,4 +1,5 @@
 use crate::{
+    imported_library,
     library::library_doc_for_kind,
     python_source::{SourceIndex, SourceQuery},
 };
@@ -46,6 +47,7 @@ thread_local! {
 
 struct CachedSource {
     version: u32,
+    library_revision: u64,
     index: Rc<SourceIndex>,
 }
 
@@ -140,12 +142,13 @@ unsafe extern "C" fn release_cached_source(_env: Env, source: *mut c_void, _hint
 }
 
 unsafe fn index(env: Env, document: Value, version: u32) -> Option<Rc<SourceIndex>> {
+    let library_revision = imported_library::revision();
     let map = cache(env)?;
     let previous = method(env, map, b"get\0", &[document])?;
     let mut external = null_mut();
     if api_get_value_external(env, previous, &mut external) == 0 && !external.is_null() {
         let cached = &*external.cast::<CachedSource>();
-        if cached.version == version {
+        if cached.version == version && cached.library_revision == library_revision {
             return Some(Rc::clone(&cached.index));
         }
     }
@@ -155,11 +158,13 @@ unsafe fn index(env: Env, document: Value, version: u32) -> Option<Rc<SourceInde
         // edited versions until V8's next collection cycle.
         let cached = &mut *external.cast::<CachedSource>();
         cached.version = version;
+        cached.library_revision = library_revision;
         cached.index = Rc::clone(&index);
         return Some(index);
     }
     let native = Box::into_raw(Box::new(CachedSource {
         version,
+        library_revision,
         index: Rc::clone(&index),
     }));
     let mut value = null_mut();
@@ -213,22 +218,36 @@ pub unsafe extern "C" fn editor_release_query(query: *mut EditorQuery) {
     }
 }
 
-fn library_text(module: &str, member: &str, kind: u32) -> Option<&'static str> {
+enum LibraryNote {
+    BuiltIn(&'static str),
+    Imported(Rc<str>),
+}
+
+fn library_text(module: &str, member: &str, kind: u32) -> Option<LibraryNote> {
+    if let Some(note) = imported_library::documentation(module, member, kind) {
+        return Some(LibraryNote::Imported(note));
+    }
     let data = library_doc_for_kind(module, member, kind);
     if data.is_null() {
         return None;
     }
-    unsafe { CStr::from_ptr(data.cast()).to_str().ok() }
+    unsafe {
+        CStr::from_ptr(data.cast())
+            .to_str()
+            .ok()
+            .map(LibraryNote::BuiltIn)
+    }
 }
 
 impl EditorQuery {
-    fn library(&self, name: &str, kind: u32) -> Option<&'static str> {
-        // Kinds are captured before Chinese-only mode marks the item as User.
-        if !matches!(kind, 1..=6 | 8 | 9 | 11 | 12 | 19 | 20) {
-            return None;
-        }
+    fn library(&self, name: &str, kind: u32) -> Option<LibraryNote> {
+        // Match the original kind before Chinese-only mode marks the item as User.
         if let Some(module) = &self.source.module {
-            return library_text(module, name, kind);
+            let direct = library_text(module, name, kind);
+            if direct.is_none() && kind == 8 {
+                return library_text(&format!("{module}.{name}"), "", kind);
+            }
+            return direct;
         }
         if self.source.qualified {
             return None;
@@ -245,6 +264,44 @@ impl EditorQuery {
         }
         None
     }
+}
+
+unsafe fn append_text(env: Env, markdown: Value, text: &str) -> Option<()> {
+    method(env, markdown, b"appendText\0", &[string(env, text)?])?;
+    Some(())
+}
+
+unsafe fn render_documentation(
+    env: Env,
+    markdown: Value,
+    library: Option<LibraryNote>,
+    comment: Option<&str>,
+) -> Option<Value> {
+    const COMMENT_HEADING: &str = "**首次定义注释**\n\n";
+    let result = match library {
+        Some(LibraryNote::Imported(note)) => {
+            let result = construct(env, markdown, &[])?;
+            append_text(env, result, &note)?;
+            if comment.is_some() {
+                let heading = string(env, &format!("\n\n{COMMENT_HEADING}"))?;
+                method(env, result, b"appendMarkdown\0", &[heading])?;
+            }
+            result
+        }
+        Some(LibraryNote::BuiltIn(note)) => {
+            let initial = match comment {
+                Some(_) => string(env, &format!("{note}\n\n{COMMENT_HEADING}"))?,
+                None => string(env, note)?,
+            };
+            construct(env, markdown, &[initial])?
+        }
+        None if comment.is_some() => construct(env, markdown, &[string(env, COMMENT_HEADING)?])?,
+        None => return None,
+    };
+    if let Some(comment) = comment {
+        append_text(env, result, comment)?;
+    }
+    Some(result)
 }
 
 #[no_mangle]
@@ -267,23 +324,5 @@ pub unsafe extern "C" fn editor_documentation(
     } else {
         None
     };
-    let library = query.library(name, kind);
-    let documentation = match (library, comment) {
-        (None, None) => return null_mut(),
-        (Some(library), None) => string(env, library),
-        (None, Some(_)) => string(env, "**首次定义注释**\n\n"),
-        (Some(library), Some(_)) => string(env, &format!("{library}\n\n**首次定义注释**\n\n")),
-    };
-    let Some(result) = documentation.and_then(|value| construct(env, markdown, &[value])) else {
-        return null_mut();
-    };
-    if let Some(comment) = comment {
-        let Some(comment) = string(env, comment) else {
-            return null_mut();
-        };
-        if method(env, result, b"appendText\0", &[comment]).is_none() {
-            return null_mut();
-        }
-    }
-    result
+    render_documentation(env, markdown, query.library(name, kind), comment).unwrap_or(null_mut())
 }

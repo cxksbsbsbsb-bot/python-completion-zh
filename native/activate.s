@@ -172,6 +172,10 @@ activate:
     mov rdx, [rsp + act_context]
     mov r8, [rsp + act_vscode]
     call register_cloud
+    mov rcx, rbx
+    mov rdx, [rsp + act_context]
+    mov r8, [rsp + act_vscode]
+    call register_library_docs
 
 .Lactivate_undefined:
     mov rcx, rbx

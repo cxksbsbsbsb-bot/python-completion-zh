@@ -629,7 +629,6 @@ localize_items:
     call editor_query
     mov [rsp + 312], rax
 
-    TEXT s_chinese_label, 344
     VALUE_NUMBER 25, 352         # CompletionItemKind.User
     mov rcx, rbx
     lea rdx, [rsp + 264]
@@ -935,11 +934,10 @@ localize_items:
     SET_PROP 248, s_label, 208
 .Litem_description:
     cmp qword ptr [rsp + 216], 0
-    je .Lset_chinese_label
+    je .Lset_item_label
     PROP 216, s_detail, 256
     SET_PROP 248, s_detail, 256
-.Lset_chinese_label:
-    SET_PROP 248, s_description, 344
+.Lset_item_label:
     SET_PROP 200, s_label, 248
     SET_INDEX 120, r14d, 200
     inc r14d
@@ -1125,7 +1123,6 @@ s_editor_suggest: .asciz "editor.suggest"
 s_configuration: .asciz "getConfiguration"
 s_get: .asciz "get"
 s_show_users: .asciz "showUsers"
-s_chinese_label: .asciz "中文说明"
 s_detail: .asciz "detail"
 s_documentation: .asciz "documentation"
 s_insert_text: .asciz "insertText"

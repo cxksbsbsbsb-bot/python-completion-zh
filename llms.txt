@@ -3,11 +3,12 @@
 > A desktop VS Code extension that shows Simplified Chinese documentation in the Python IntelliSense completion details pane.
 
 - Extension ID `local-learning.python-completion-zh`. Display name `Python 补全中文说明`.
-- v0.5.0 targets Windows x64 desktop VS Code 1.150 or newer with an enabled language service such as Pylance. Each third-party library uses the project's Python environment.
-- Chinese-only mode uses Python workspace settings (see README). The category is shown before each name with the original Python insert and filter text preserved.
+- v0.6.0 targets Windows x64 desktop VS Code 1.150 or newer with an enabled language service such as Pylance. Each third-party library uses the project's Python environment.
+- Chinese-only mode uses Python workspace settings (see README). A stock VS Code icon before each name indicates the original completion kind. Insertion and filtering use the original Python text.
 - The x64 Node-API addon uses GNU assembly for registration, candidate routing, and catalogs. Rust indexes the current in-memory document by version. The initial completion command requests zero resolved items.
 - The catalog covers Python keywords, builtins, exceptions, common container and file methods, and 709 library member notes. Examples include `statistics.median`, `pathlib.Path.read_text`, `numpy.array`, `pandas.read_csv`, and `requests.get`. Library descriptions follow import aliases and canonical member paths.
 - Local variable completions show the trailing `#` comment from their first definition in the same scope. Unsaved changes appear on the next completion request. The index processes those comments locally and shows their original text.
+- Extend the offline library catalog using the command `pythonCompletionZh.importLibraryDocs`. Pass a local VS Code file URI for programmatic use, or omit the argument to open a picker. The UTF-8 `.s` or `.inc` file contains `.asciz "canonical.module", "member", "kind", "Chinese documentation"` records. See `examples/library-docs.s`. Imported packs persist and can be updated by re-importing the same filename.
 - Optional Copilot translation requires user authorization and uses fewer than 4095 UTF-8 bytes of eligible selected-item prose. The initial list does not request a translation.
 - Rebuild with the GNU assembler, MinGW-w64 GCC, and Rust using the README commands. Package with `npx @vscode/vsce package --target win32-x64 --allow-missing-repository --skip-license`.
 

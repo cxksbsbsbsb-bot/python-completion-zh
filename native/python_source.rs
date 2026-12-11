@@ -813,9 +813,12 @@ fn assigned_origin(
         {
             return None;
         }
-        let kind = return_type(&path)?;
-        if kind != path {
-            path = kind.to_owned();
+        if let Some(kind) = return_type(&path) {
+            if kind != path {
+                path = kind.to_owned();
+            }
+        } else if !crate::imported_library::is_class(&path) {
+            return None;
         }
     }
     Some(path)

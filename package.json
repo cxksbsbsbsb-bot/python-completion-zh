@@ -2,7 +2,7 @@
     "name": "python-completion-zh",
     "displayName": "Python 补全中文说明",
     "description": "在 VS Code 的 Python 补全中显示常用库的中文说明和变量首次定义的行尾注释.",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "publisher": "local-learning",
     "license": "UNLICENSED",
     "repository": {
@@ -14,17 +14,51 @@
     },
     "categories": ["Programming Languages"],
     "main": "./native/win32-x64/catalog.node",
-    "files": ["native/win32-x64/catalog.node", "llms.txt"],
-    "activationEvents": ["onLanguage:python"],
+    "files": ["native/win32-x64/catalog.node", "llms.txt", "examples/library-docs.s"],
+    "activationEvents": ["onLanguage:python", "onCommand:pythonCompletionZh.importLibraryDocs"],
     "capabilities": {
         "untrustedWorkspaces": { "supported": false },
         "virtualWorkspaces": false
     },
     "contributes": {
+        "icons": {
+            "58321-00": { "description": "Python 文本补全", "default": "symbol-text" },
+            "58321-01": { "description": "Python 方法补全", "default": "symbol-method" },
+            "58321-02": { "description": "Python 函数补全", "default": "symbol-function" },
+            "58321-03": { "description": "Python 构造器补全", "default": "symbol-constructor" },
+            "58321-04": { "description": "Python 字段补全", "default": "symbol-field" },
+            "58321-05": { "description": "Python 变量补全", "default": "symbol-variable" },
+            "58321-06": { "description": "Python 类补全", "default": "symbol-class" },
+            "58321-07": { "description": "Python 接口补全", "default": "symbol-interface" },
+            "58321-08": { "description": "Python 模块补全", "default": "symbol-module" },
+            "58321-09": { "description": "Python 属性补全", "default": "symbol-property" },
+            "58321-10": { "description": "Python 单位补全", "default": "symbol-unit" },
+            "58321-11": { "description": "Python 值补全", "default": "symbol-value" },
+            "58321-12": { "description": "Python 枚举补全", "default": "symbol-enum" },
+            "58321-13": { "description": "Python 关键字补全", "default": "symbol-keyword" },
+            "58321-14": { "description": "Python 代码片段补全", "default": "symbol-snippet" },
+            "58321-15": { "description": "Python 颜色补全", "default": "symbol-color" },
+            "58321-16": { "description": "Python 文件补全", "default": "symbol-file" },
+            "58321-17": { "description": "Python 引用补全", "default": "symbol-reference" },
+            "58321-18": { "description": "Python 文件夹补全", "default": "symbol-folder" },
+            "58321-19": { "description": "Python 枚举成员补全", "default": "symbol-enum-member" },
+            "58321-20": { "description": "Python 常量补全", "default": "symbol-constant" },
+            "58321-21": { "description": "Python 结构补全", "default": "symbol-struct" },
+            "58321-22": { "description": "Python 事件补全", "default": "symbol-event" },
+            "58321-23": { "description": "Python 运算符补全", "default": "symbol-operator" },
+            "58321-24": { "description": "Python 类型参数补全", "default": "symbol-type-parameter" },
+            "58321-25": { "description": "Python 用户补全", "default": "account" },
+            "58321-26": { "description": "Python 问题补全", "default": "issues" }
+        },
         "commands": [
             {
                 "command": "pythonCompletionZh.enableCopilot",
                 "title": "Python 补全中文说明: 启用 Copilot 翻译"
+            },
+            {
+                "command": "pythonCompletionZh.importLibraryDocs",
+                "category": "Python 补全中文说明",
+                "title": "导入库说明"
             }
         ]
     }
