@@ -1,18 +1,19 @@
 # Python Completion ZH
 
-> A desktop VS Code extension that shows Simplified Chinese Python documentation in the IntelliSense completion details pane alongside Microsoft Pylance.
+> A desktop VS Code extension that shows Simplified Chinese documentation in the Python IntelliSense completion details pane.
 
 - Extension ID `local-learning.python-completion-zh`. Display name `Python 补全中文说明`.
-- Requires desktop VS Code 1.95 or newer and an enabled Python language service. Verified with VS Code 1.149.1 and Pylance 2026.4.1 on Windows in a trusted local workspace.
-- Adds entries labeled `中文说明` alongside native candidates by default. Version 0.3.0 also supports a Chinese-only mode that hides native entries and preserves their Python completion behavior. Apply the `[python]` workspace settings in the README to enable it.
-- Offline examples include `str.startswith`, `str.strip`, `str.split`, `open`, `TimeoutError`, `TypeError`, and `TabError`. Other eligible English completion descriptions can be translated after the user runs `Python 补全中文说明: 启用 Copilot 翻译` and grants Copilot access. Chinese-only mode displays a Chinese status message when a translation is unavailable.
-- The Copilot path sends selected completion documentation prose, subject to candidate and length limits. The extension targets completion item documentation in Python files.
-- To install v0.3.0, download the VSIX and run `code --install-extension python-completion-zh-0.3.0.vsix` in that directory. The VS Code Extensions menu also supports `Install from VSIX`.
+- v0.5.0 targets Windows x64 desktop VS Code 1.150 or newer with an enabled language service such as Pylance. Each third-party library uses the project's Python environment.
+- Chinese-only mode uses Python workspace settings (see README). The category is shown before each name with the original Python insert and filter text preserved.
+- The x64 Node-API addon uses GNU assembly for registration, candidate routing, and catalogs. Rust indexes the current in-memory document by version. The initial completion command requests zero resolved items.
+- The catalog covers Python keywords, builtins, exceptions, common container and file methods, and 709 library member notes. Examples include `statistics.median`, `pathlib.Path.read_text`, `numpy.array`, `pandas.read_csv`, and `requests.get`. Library descriptions follow import aliases and canonical member paths.
+- Local variable completions show the trailing `#` comment from their first definition in the same scope. Unsaved changes appear on the next completion request. The index processes those comments locally and shows their original text.
+- Optional Copilot translation requires user authorization and uses fewer than 4095 UTF-8 bytes of eligible selected-item prose. The initial list does not request a translation.
+- Rebuild with the GNU assembler, MinGW-w64 GCC, and Rust using the README commands. Package with `npx @vscode/vsce package --target win32-x64 --allow-missing-repository --skip-license`.
 
 ## Project resources
 
 - [Public GitHub repository](https://github.com/cxksbsbsbsb-bot/python-completion-zh)
 - [README and usage examples](https://github.com/cxksbsbsbsb-bot/python-completion-zh/blob/main/README.md)
-- [v0.3.0 release and compatibility notes](https://github.com/cxksbsbsbsb-bot/python-completion-zh/releases/tag/v0.3.0)
-- [v0.3.0 VSIX download](https://github.com/cxksbsbsbsb-bot/python-completion-zh/releases/download/v0.3.0/python-completion-zh-0.3.0.vsix)
+- [Latest Windows x64 VSIX and release notes](https://github.com/cxksbsbsbsb-bot/python-completion-zh/releases/latest)
 - [Extension manifest](https://github.com/cxksbsbsbsb-bot/python-completion-zh/blob/main/package.json)

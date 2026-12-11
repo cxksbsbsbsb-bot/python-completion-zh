@@ -1,8 +1,8 @@
 {
     "name": "python-completion-zh",
     "displayName": "Python 补全中文说明",
-    "description": "在 VS Code 的 Python 补全列表中显示简体中文说明.",
-    "version": "0.3.0",
+    "description": "在 VS Code 的 Python 补全中显示常用库的中文说明和变量首次定义的行尾注释.",
+    "version": "0.5.0",
     "publisher": "local-learning",
     "license": "UNLICENSED",
     "repository": {
@@ -10,11 +10,11 @@
         "url": "https://github.com/cxksbsbsbsb-bot/python-completion-zh.git"
     },
     "engines": {
-        "vscode": "^1.95.0"
+        "vscode": "^1.150.0"
     },
     "categories": ["Programming Languages"],
-    "main": "./extension.js",
-    "files": ["extension.js", "builtin-docs.js", "builtin-symbols.js", "README.md"],
+    "main": "./native/win32-x64/catalog.node",
+    "files": ["native/win32-x64/catalog.node", "llms.txt"],
     "activationEvents": ["onLanguage:python"],
     "capabilities": {
         "untrustedWorkspaces": { "supported": false },
